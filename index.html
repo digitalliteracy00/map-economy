@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 동네 경제 탐험 보드게임</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #fdf6e3;
+            color: #1e293b;
+            word-break: keep-all;
+            user-select: none;
+            padding: 1rem 1rem 3rem;
+        }
+        .max-w { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 2rem; }
+        header h1 { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 900; margin-bottom: 0.5rem; }
+        header p { font-size: 1rem; color: #475569; font-weight: 700; }
+
+        /* hand-drawn card */
+        .card {
+            border: 3px solid #2d3436;
+            border-radius: 20px;
+            box-shadow: 6px 6px 0 #2d3436;
+            background: white;
+        }
+
+        /* top stats row */
+        .stats-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 2fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .stat-card {
+            padding: 1rem;
+            text-align: center;
+        }
+        .stat-label { font-size: 0.7rem; font-weight: 900; color: #94a3b8; margin-bottom: 0.3rem; }
+        .stat-value { font-size: 1.8rem; font-weight: 900; }
+        #money-display { color: #059669; }
+        #location-display { font-size: 1.3rem; color: #2563eb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .dice-area {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 1.5rem;
+        }
+        #dice-result { font-size: 3.5rem; line-height: 1; }
+        #roll-btn {
+            flex: 1;
+            background-color: #ffe066;
+            border: 3px solid #2d3436;
+            border-radius: 16px;
+            box-shadow: 5px 5px 0 #2d3436;
+            padding: 0.8rem 1rem;
+            font-family: 'Noto Sans KR', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        #roll-btn:active { transform: translateY(4px); box-shadow: 2px 2px 0 #2d3436; }
+        #roll-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* board grid */
+        #board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.6rem;
+            margin-bottom: 1.5rem;
+        }
+        @media (min-width: 600px) {
+            #board { grid-template-columns: repeat(6, 1fr); }
+        }
+
+        .board-tile {
+            border: 3px solid #2d3436;
+            border-radius: 16px;
+            box-shadow: 4px 4px 0 #2d3436;
+            background: white;
+            aspect-ratio: 1/1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s;
+            padding: 6px;
+            position: relative;
+            text-align: center;
+        }
+        .board-tile:hover { transform: scale(1.05); z-index: 10; }
+        .board-tile.active { background: #eff6ff; border-color: #3b82f6; box-shadow: 4px 4px 0 #3b82f6; }
+        .tile-icon { font-size: clamp(1.4rem, 4vw, 2.2rem); margin-bottom: 2px; }
+        .tile-name { font-size: clamp(0.55rem, 1.5vw, 0.75rem); font-weight: 900; line-height: 1.2; }
+
+        /* player token */
+        .player-token {
+            width: 44px;
+            height: 44px;
+            background: #ff7675;
+            border: 3px solid #2d3436;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 900;
+            font-size: 0.75rem;
+            box-shadow: 0 4px 0 #d63031;
+        }
+
+        /* log */
+        .log-section { padding: 1.5rem; }
+        .log-section h3 { font-size: 1.2rem; font-weight: 900; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem; }
+        .log-section h3 span.badge { background: #3b82f6; color: white; padding: 2px 8px; border-radius: 8px; font-size: 0.9rem; }
+        #game-log { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; font-weight: 700; font-size: 0.9rem; color: #334155; }
+        .money-earn { color: #059669; }
+        .money-spend { color: #e11d48; }
+
+        /* modal */
+        #modal {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(6px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        #modal.hidden { display: none; }
+        #modal-content {
+            background: white;
+            border: 4px solid #2d3436;
+            border-radius: 28px;
+            box-shadow: 10px 10px 0 #2d3436;
+            max-width: 600px;
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+        .modal-body { padding: clamp(1.2rem, 4vw, 2.5rem); text-align: center; }
+        #modal-icon { font-size: clamp(3.5rem, 10vw, 5rem); margin-bottom: 0.8rem; display: block; }
+        #modal-title {
+            font-size: clamp(1.5rem, 4vw, 2.2rem);
+            font-weight: 900;
+            font-style: italic;
+            text-decoration: underline;
+            text-decoration-color: #fbbf24;
+            text-underline-offset: 6px;
+            text-decoration-thickness: 6px;
+            margin-bottom: 1rem;
+        }
+        .story-box {
+            background: #eff6ff;
+            border: 3px dashed #bfdbfe;
+            border-radius: 20px;
+            padding: 1rem 1.2rem;
+            margin-bottom: 1rem;
+        }
+        #modal-story { font-size: clamp(1rem, 2.5vw, 1.3rem); font-weight: 900; color: #1e40af; line-height: 1.6; }
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+            margin-bottom: 1rem;
+            text-align: left;
+        }
+        .info-box { border-radius: 16px; padding: 0.8rem 1rem; border: 2px solid; }
+        .info-box.earn { background: #f0fdf4; border-color: #bbf7d0; }
+        .info-box.spend { background: #fff1f2; border-color: #fecdd3; }
+        .info-box-label { font-weight: 900; font-size: 0.85rem; margin-bottom: 0.3rem; }
+        .info-box.earn .info-box-label { color: #059669; }
+        .info-box.spend .info-box-label { color: #e11d48; }
+        .info-box p { font-size: 0.8rem; font-weight: 700; color: #475569; }
+        #close-btn {
+            width: 100%;
+            background: #ffe066;
+            border: 3px solid #2d3436;
+            border-radius: 16px;
+            box-shadow: 5px 5px 0 #2d3436;
+            padding: 0.9rem;
+            font-family: 'Noto Sans KR', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        #close-btn:active { transform: translateY(4px); box-shadow: 2px 2px 0 #2d3436; }
+        .timer-track { height: 8px; background: #e2e8f0; }
+        .timer-fill { height: 100%; background: #3b82f6; width: 100%; transition: width 20s linear; }
+
+        @media (max-width: 480px) {
+            .stats-row { grid-template-columns: 1fr 1fr; }
+            .stats-row .dice-area-wrapper { grid-column: 1 / -1; }
+            .info-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="max-w">
+    <header>
+        <h1>🧭 우리 동네 경제 탐험대</h1>
+        <p>주사위를 굴려 마을 곳곳의 경제 이야기를 만나보세요!</p>
+    </header>
+
+    <div class="stats-row">
+        <div class="card stat-card">
+            <div class="stat-label">내 지갑 (현재 잔액)</div>
+            <div class="stat-value" id="money-display">1,000원</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label">지금 있는 곳</div>
+            <div class="stat-value" id="location-display">우리 집</div>
+        </div>
+        <div class="card dice-area-wrapper">
+            <div class="dice-area">
+                <div id="dice-result">🎲</div>
+                <button id="roll-btn" onclick="rollDice()">주사위 굴리기!</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="board"></div>
+
+    <div class="card log-section">
+        <h3><span class="badge">📜</span> 탐험 일지 (활동 기록)</h3>
+        <div id="game-log">
+            <p style="color:#3b82f6;">지도를 터치하거나 주사위를 굴려 탐험을 시작하세요!</p>
+        </div>
+    </div>
+</div>
+
+<div id="modal" class="hidden">
+    <div id="modal-content">
+        <div class="modal-body">
+            <span id="modal-icon">🏠</span>
+            <h2 id="modal-title">장소 이름</h2>
+            <div class="story-box">
+                <p id="modal-story">이야기가 여기에 표시돼요.</p>
+            </div>
+            <div class="info-grid">
+                <div class="info-box earn">
+                    <div class="info-box-label">💰 돈을 벌 때 (소득)</div>
+                    <p id="income-info">...</p>
+                </div>
+                <div class="info-box spend">
+                    <div class="info-box-label">🛍️ 돈을 쓸 때 (소비)</div>
+                    <p id="spend-info">...</p>
+                </div>
+            </div>
+            <button id="close-btn" onclick="closeModal()">확인했어요!</button>
+        </div>
+        <div class="timer-track">
+            <div class="timer-fill" id="timer-bar-fill"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const tiles = [
+        { id: 0, name: "우리 집", icon: "🏠", money: 0,
+          story: "경제 탐험을 떠나기 위해 가방을 챙기고 준비를 마쳤어요!",
+          income: "부모님께 심부름을 약속하고 용돈을 미리 계획해요.",
+          spend: "집에서는 주로 돈을 아끼고 저금하는 습관을 들여요." },
+        { id: 1, name: "초등학교", icon: "🏫", money: 0,
+          story: "학교에서 재미있는 경제 수업을 들었어요. 지식이 쑥쑥!",
+          income: "선생님들이 아이들을 가르치는 보람과 월급을 얻어요.",
+          spend: "우리가 내는 세금으로 학교의 연필과 책상을 사요." },
+        { id: 2, name: "동네 카페", icon: "☕", money: -300,
+          story: "공부를 하다가 목이 말라 시원한 주스를 300원에 사 마셨어요.",
+          income: "맛있는 음료를 만들어 팔아 가게의 수입을 만들어요.",
+          spend: "나의 목마름을 해결하기 위해 기분 좋게 소비해요." },
+        { id: 3, name: "문구점", icon: "✏️", money: -100,
+          story: "숙제를 하기 위해 꼭 필요한 연필 한 자루를 100원에 샀어요.",
+          income: "학생들에게 필요한 학용품을 미리 준비해 팔아요.",
+          spend: "공부에 꼭 필요한 물건을 사는 '합리적 소비'를 해요." },
+        { id: 4, name: "마트", icon: "🛒", money: -500,
+          story: "저녁 반찬을 사오라는 엄마 심부름으로 고기를 500원에 샀어요.",
+          income: "공장에서 만든 물건들을 모아서 사람들에게 팔아요.",
+          spend: "생활에 꼭 필요한 음식을 사기 위해 소비가 일어나요." },
+        { id: 5, name: "경찰서", icon: "🚓", money: 200,
+          story: "길에서 잃어버린 지갑을 찾아주어 '착한 어린이 상금' 200원을 받았어요!",
+          income: "동네를 안전하게 지키고 국가에서 소중한 월급을 받아요.",
+          spend: "안전한 동네를 만들기 위해 시민들의 세금을 사용해요." },
+        { id: 6, name: "할머니댁", icon: "👵", money: 500,
+          story: "할머니댁에 가서 어깨를 꾹꾹 주물러 드리고 용돈 500원을 받았어요!",
+          income: "가족을 돕는 '서비스'를 제공하고 사랑이 담긴 보상을 받아요.",
+          spend: "할머니는 손주에게 줄 맛있는 과자를 사기 위해 돈을 써요." },
+        { id: 7, name: "동네 빵집", icon: "🥐", money: 400,
+          story: "빵집에서 갓 구운 빵을 포장하는 일을 돕고 400원을 벌었어요!",
+          income: "빵을 직접 만들거나 포장하여 새로운 가치를 만들어요.",
+          spend: "배가 고픈 이웃들이 맛있는 간식을 사 먹으며 돈을 써요." },
+        { id: 8, name: "동네 병원", icon: "🏥", money: -400,
+          story: "기침이 나서 병원에 갔어요. 진료를 받고 400원을 냈어요.",
+          income: "아픈 사람을 치료해주는 전문적인 도움을 주고 돈을 벌어요.",
+          spend: "나의 건강을 지키기 위해 꼭 필요한 곳에 소비를 해요." },
+        { id: 9, name: "동네 은행", icon: "🏦", money: 100,
+          story: "저금통에 모은 돈을 은행에 맡겼더니 '이자' 100원이 생겼어요!",
+          income: "돈을 안전하게 보관해주고, 보관료 대신 이자를 주기도 해요.",
+          spend: "더 큰 미래를 준비하기 위해 지금의 소비를 참고 저축해요." },
+        { id: 10, name: "소방서", icon: "🚒", money: 0,
+          story: "불이 났을 때 대처하는 법을 무료로 배우고 안전 수료증을 받았어요!",
+          income: "위험에서 사람들을 구하고 사회로부터 정당한 대가를 받아요.",
+          spend: "모든 시민이 무료로 이용할 수 있는 공공 서비스를 제공해요." },
+        { id: 11, name: "장난감 가게", icon: "🧸", money: -600,
+          story: "오랫동안 갖고 싶었던 로봇 인형을 사기 위해 600원을 썼어요.",
+          income: "아이들이 좋아하는 장난감을 찾아와서 즐거움과 함께 팔아요.",
+          spend: "나의 행복을 위해 선택하는 소비 활동이에요." }
+    ];
+
+    let currentPos = 0;
+    let myMoney = 1000;
+    let isRolling = false;
+    let modalTimeout;
+
+    function initBoard() {
+        const board = document.getElementById('board');
+        board.innerHTML = '';
+        tiles.forEach((tile, index) => {
+            const t = document.createElement('div');
+            t.id = `tile-${index}`;
+            t.className = 'board-tile';
+            t.innerHTML = `<div class="tile-icon">${tile.icon}</div><div class="tile-name">${tile.name}</div>`;
+            t.onclick = () => { if (!isRolling) showModal(tile, false); };
+            board.appendChild(t);
+        });
+        updatePlayerUI();
+    }
+
+    function rollDice() {
+        if (isRolling) return;
+        isRolling = true;
+        const btn = document.getElementById('roll-btn');
+        const dice = document.getElementById('dice-result');
+        btn.disabled = true;
+        const faces = ["⚀","⚁","⚂","⚃","⚄","⚅"];
+        let count = 0;
+        const interval = setInterval(() => {
+            dice.innerText = faces[Math.floor(Math.random() * 6)];
+            count++;
+            if (count > 12) {
+                clearInterval(interval);
+                const final = Math.floor(Math.random() * 3) + 1;
+                dice.innerText = faces[final - 1];
+                movePlayer(final);
+            }
+        }, 80);
+    }
+
+    function movePlayer(steps) {
+        let moved = 0;
+        const moveStep = () => {
+            if (moved < steps) {
+                currentPos = (currentPos + 1) % tiles.length;
+                updatePlayerUI();
+                moved++;
+                setTimeout(moveStep, 500);
+            } else {
+                handleLand();
+            }
+        };
+        moveStep();
+    }
+
+    function updatePlayerUI() {
+        const existing = document.querySelector('.player-token');
+        if (existing) existing.remove();
+        const tileEl = document.getElementById(`tile-${currentPos}`);
+        const token = document.createElement('div');
+        token.className = 'player-token';
+        token.innerText = '나';
+        tileEl.appendChild(token);
+        document.querySelectorAll('.board-tile').forEach(el => el.classList.remove('active'));
+        tileEl.classList.add('active');
+    }
+
+    function handleLand() {
+        const tile = tiles[currentPos];
+        myMoney += tile.money;
+        if (myMoney < 0) myMoney = 0;
+
+        document.getElementById('money-display').innerText = `${myMoney.toLocaleString()}원`;
+        document.getElementById('location-display').innerText = tile.name;
+
+        const log = document.getElementById('game-log');
+        const entry = document.createElement('p');
+        const cls = tile.money >= 0 ? 'money-earn' : 'money-spend';
+        const sign = tile.money >= 0 ? '+' : '';
+        entry.innerHTML = `📍 [${tile.name}] ${tile.story} <span class="${cls}">(${sign}${tile.money}원)</span>`;
+        log.prepend(entry);
+
+        showModal(tile, true);
+        isRolling = false;
+        document.getElementById('roll-btn').disabled = false;
+    }
+
+    function showModal(tile, isGameMove) {
+        clearTimeout(modalTimeout);
+        const timerBar = document.getElementById('timer-bar-fill');
+        document.getElementById('modal-icon').innerText = tile.icon;
+        document.getElementById('modal-title').innerText = tile.name;
+        document.getElementById('modal-story').innerText = isGameMove ? tile.story : `"${tile.name}"에 대해 알아볼까요?`;
+        document.getElementById('income-info').innerText = tile.income;
+        document.getElementById('spend-info').innerText = tile.spend;
+
+        timerBar.style.transition = 'none';
+        timerBar.style.width = '100%';
+        document.getElementById('modal').classList.remove('hidden');
+
+        setTimeout(() => {
+            timerBar.style.transition = 'width 20s linear';
+            timerBar.style.width = '0%';
+        }, 50);
+        modalTimeout = setTimeout(closeModal, 20000);
+    }
+
+    function closeModal() {
+        clearTimeout(modalTimeout);
+        document.getElementById('modal').classList.add('hidden');
+    }
+
+    window.onload = initBoard;
+</script>
+</body>
+</html>
